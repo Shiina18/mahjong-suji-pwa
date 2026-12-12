@@ -20,13 +20,9 @@
       --ivory-base: #dcd0b6;
       --ivory-hi: #fffdf4;
       --ink: #27231d;
-      --verm: #c8402f;
-      --verm-base: #a5301f;
       --mist: rgba(241, 233, 214, .6);
       --dim: rgba(241, 233, 214, .45);
       --off: rgba(241, 233, 214, .3);
-      --shadow: rgba(241, 233, 214, .07);
-      --shadow-edge: inset 0 1px 0 rgba(255, 255, 255, .05);
       /* 没亮的牌 = 放在暗处的真牌：暗灰绿牌身，牌面完整可见 */
       --dusk: #4d574f;
       --dusk-base: #3f4841;
@@ -59,50 +55,33 @@
     button { font: inherit; color: inherit; cursor: pointer; }
     button:focus-visible { outline: 2px solid var(--mist); outline-offset: 2px; }
 
-    .app { max-width: 480px; min-height: calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 12px); margin: 0 auto; display: flex; flex-direction: column; }
+    .app {
+      /* 竖屏一屏装下所有牌架（见 .t）。这两项 = 牌以外的固定高度：内边距 12 + 舞台 12 + 操作栏 60，
+         每家「标题 18 + 标题到三行牌之间各 4」，牌架之间 12 —— 四麻 3 家 9 行牌，三麻 2 家 4 行牌，各留 2px 余量 */
+      --rows: 9; --over: 200px;
+      max-width: 480px; min-height: calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 12px); margin: 0 auto; display: flex; flex-direction: column;
+    }
+    /* 三麻只有两家、每家两行牌 */
+    .app[data-mode="3p"] { --rows: 4; --over: 158px; }
 
     /* 舞台：内容不够一屏时垂直居中，超出时正常滚动 */
-    .stage { flex: 1 0 auto; display: flex; flex-direction: column; padding-block: 8px; }
-    .group { margin-block: auto; display: flex; flex-direction: column; gap: 14px; }
-    .racks { display: grid; gap: 18px; }
+    .stage { flex: 1 0 auto; display: flex; flex-direction: column; padding-block: 6px; }
+    .racks { margin-block: auto; display: grid; gap: 12px; }
 
-    /* ── 座位 ── */
-    .seats { display: grid; grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr)); gap: 10px; }
-    /* 座位是一张牌：空着时象牙色请人点；有人立直后，立直的变朱红，其余退成影子 */
-    .seat {
-      height: 60px; border: 0; border-radius: 12% / 8%;
-      background: linear-gradient(180deg, var(--ivory) 0%, var(--ivory) 82%, var(--ivory-base) 100%);
-      box-shadow: inset 0 1px 0 var(--ivory-hi), 0 4px 10px rgba(0, 0, 0, .38);
-      color: var(--ink); font-size: 17px; font-weight: 600; letter-spacing: .14em; text-indent: .14em;
-      transition: transform 80ms, background-color 200ms, color 200ms;
-    }
-    .seat:active { transform: scale(.96); }
-    .seats.live .seat:not(.on) {
-      background: var(--shadow);
-      box-shadow: var(--shadow-edge);
-      color: var(--ivory);
-    }
-    .seat.on {
-      background: linear-gradient(180deg, var(--verm) 0%, var(--verm) 82%, var(--verm-base) 100%);
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, .22), 0 4px 10px rgba(0, 0, 0, .38);
-      color: var(--ivory);
-    }
-    .seat.shake { animation: shake 240ms ease; }
-
-    .hint { margin: -4px 0 0; text-align: center; font-size: 14px; font-weight: 400; color: var(--mist); }
-
-    /* ── 牌架 ── */
-    .rack { display: flex; flex-direction: column; gap: 6px; animation: appear 200ms ease-out; }
-    .rack header { display: flex; align-items: baseline; justify-content: space-between; padding: 0 5px; font-size: 14px; font-weight: 600; }
+    /* ── 牌架：每家一个，一打开就在 ── */
+    .rack { display: flex; flex-direction: column; gap: 4px; animation: appear 200ms ease-out; }
+    .rack header { display: flex; align-items: baseline; justify-content: space-between; padding: 0 5px; font-size: 15px; font-weight: 600; }
     .rack .rem { font-size: 13px; font-weight: 400; color: var(--mist); font-variant-numeric: tabular-nums; }
 
     .row { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: var(--gap); }
 
     /* 每张键 = 一张牌：上 5/6 是牌面，下 1/6 是底座。
-       没亮时是暗处的牌 —— 牌面要看得清才点得准，只是整体比亮着的暗得多 */
+       没亮时是暗处的牌 —— 牌面要看得清才点得准，只是整体比亮着的暗得多。
+       宽度撑满格子；高度最多是宽的 1.5 倍，屏幕矮、装不下所有牌架时只压高度，牌变方一点 */
     .t {
-      position: relative; aspect-ratio: 2 / 3; padding: 0; border: 0; overflow: hidden;
+      position: relative; width: 100%; aspect-ratio: 2 / 3; padding: 0; border: 0; overflow: hidden;
       border-radius: 12% / 8%;
+      max-height: calc((100dvh - var(--over) - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)) / var(--rows));
       background: linear-gradient(180deg, var(--dusk) 0%, var(--dusk) 82%, var(--dusk-base) 100%);
       box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08);
       transition: transform 80ms, background-color 200ms, box-shadow 200ms;
@@ -158,37 +137,38 @@
       .sync span { padding: 0 8px; }
     }
 
-    @keyframes shake { 20% { transform: translateX(5px); } 45% { transform: translateX(-5px); } 70% { transform: translateX(3px); } }
     @keyframes rise { from { translate: 0 4px; } }
     @keyframes appear { from { opacity: 0; translate: 0 6px; } }
 
     @media (prefers-reduced-motion: reduce) {
-      .seat.shake, .t.lit, .rack { animation: none; }
-      .t, .t img, .seat, .bar button { transition: none; }
+      .t.lit, .rack { animation: none; }
+      .t, .t img, .bar button { transition: none; }
     }
 
-    /* ── 横屏：两家并排，操作栏挪到顶部 ── */
+    /* ── 横屏：每行两家，四麻的第三家（下家）居中落在下一行，像牌桌上的位置；操作栏挪到顶部 ── */
     @media (orientation: landscape) and (min-width: 520px) {
-      .app { max-width: 960px; }
+      /* 固定开销：内边距 12 + 舞台 12 + 操作栏 48 + 两排牌架的标题 60 + 牌架之间 12 = 144，留 2px 余量；
+         三麻只有一排：去掉一排标题 30 和牌架间距 12，同样留 2px */
+      .app { --rows: 6; --over: 146px; max-width: 960px; }
+      .app[data-mode="3p"] { --rows: 3; --over: 104px; }
       .bar { order: -1; padding-block: 0; }
-      .seats { width: 100%; max-width: 440px; margin-inline: auto; }
       .racks { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-      .rack:only-child { grid-column: 1 / -1; width: calc(50% - 7px); margin-inline: auto; }
+      .rack:nth-child(3) { grid-column: 1 / -1; width: calc(50% - 6px); justify-self: center; }
     }
 
     /* 极矮横屏（手机横过来的完整高度）：收紧留白，保证一屏不滚 */
     @media (orientation: landscape) and (max-height: 380px) {
+      .app { --over: 138px; }                   /* 舞台 8 + 操作栏 44：比上一档再省 8 */
+      .app[data-mode="3p"] { --over: 96px; }
       .stage { padding-block: 4px; }
-      .group { gap: 8px; }
-      .seat { height: 48px; }
       .bar button { height: 44px; }
     }
   </style>
 </head>
 <body>
-  <main class="app" id="app">
+  <main class="app" id="app" data-mode="4p">
     <section class="stage">
-      <div class="group" id="group"></div>
+      <div class="racks" id="racks"></div>
     </section>
     <nav class="bar">
       <div class="set">
@@ -196,7 +176,7 @@
           <button type="button" data-mode="4p">四麻</button>
           <button type="button" data-mode="3p">三麻</button>
         </div>
-        <button type="button" id="sync" class="sync" aria-pressed="false" hidden><span>同步</span></button>
+        <button type="button" id="sync" class="sync" aria-pressed="false"><span>同步</span></button>
       </div>
       <div class="acts">
         <button type="button" id="undo">撤销</button>
@@ -210,11 +190,10 @@
     (() => {
       'use strict';
 
-      const KEY = 'suji.v3';
-      const MAX_RIICHI = 2;      // 同时最多记两家
+      const KEY = 'suji.v4';
       const HIST_MAX = 60;
 
-      const SEATS = { '4p': ['k', 't', 's'], '3p': ['k', 't'] };
+      const SEATS = { '4p': ['k', 't', 's'], '3p': ['k', 's'] };   // 三麻没有对家：对面那家叫下家
       const NAME = { k: '上家', t: '对家', s: '下家' };
       const SUITS = { '4p': ['m', 'p', 's'], '3p': ['p', 's'] };
       const SUIT = { m: '万', p: '筒', s: '索' };
@@ -222,16 +201,16 @@
       //   按 4 → 亮 1·7；按 5 → 亮 2·8；按 6 → 亮 3·9
       //   按 1 2 3 7 8 9 → 这一张亮
       //   按键是幂等的：已经亮了再按不变，要熄用撤销。4·5·6 自己只是输入键，永远不亮
-      //   同步开着时，一下记到所有立直家（两家都立直后，通过的牌对两家都是安牌）
+      //   同步开着时，一下记到所有已经立直的牌架（见 tapTile）
       const OUTER = [0, 1, 2, 6, 7, 8];
       const FLANK = [[0, 6], [1, 7], [2, 8]];   // 索引 0 基：4→[0,6] 5→[1,7] 6→[2,8]
       const MODES = ['4p', '3p'];
 
       /* ── 状态 ── */
-      // data[模式][座位] = { on: 是否立直, lit[花][0..8]: 该牌是否亮（只有外侧 6 格用到） }
+      // data[模式][座位] = { 花: [0/1 × 9] }，该牌是否亮（只有外侧 6 格用到）
       // sync: 同步开关（不属于任何模式，也不进历史）
       const blankLit = m => Object.fromEntries(SUITS[m].map(s => [s, Array(9).fill(0)]));
-      const blank = m => Object.fromEntries(SEATS[m].map(id => [id, { on: 0, lit: blankLit(m) }]));
+      const blank = m => Object.fromEntries(SEATS[m].map(id => [id, blankLit(m)]));
       const fresh = () => ({
         mode: '4p',
         sync: 0,
@@ -241,45 +220,28 @@
 
       const isLit = a => Array.isArray(a) && a.length === 9 && a.every(v => v === 0 || v === 1);
       const valid = st => !!st && MODES.includes(st.mode) && MODES.every(m =>
-        SEATS[m].every(id => {
-          const s = st.data?.[m]?.[id];
-          return s && (s.on === 0 || s.on === 1) && SUITS[m].every(x => isLit(s.lit?.[x]));
-        }) && Array.isArray(st.hist?.[m]?.past) && Array.isArray(st.hist?.[m]?.future));
+        SEATS[m].every(id => SUITS[m].every(s => isLit(st.data?.[m]?.[id]?.[s])))
+        && Array.isArray(st.hist?.[m]?.past) && Array.isArray(st.hist?.[m]?.future));
 
       let state;
       try { state = JSON.parse(localStorage.getItem(KEY)); if (!valid(state)) throw 0; }
       catch { state = fresh(); }
-      state.sync = state.sync === 1 ? 1 : 0;      // 旧存档没有这一项
+      state.sync = state.sync === 1 ? 1 : 0;
 
       const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {} };
       const buzz = ms => { try { navigator.vibrate && navigator.vibrate(ms); } catch {} };
-      const active = m => SEATS[m].filter(id => state.data[m][id].on);
+      const hasLit = rack => Object.values(rack).some(row => row.includes(1));
 
       /* ── 渲染 ── */
-      const group = document.getElementById('group');
+      const app = document.getElementById('app');
+      const racksEl = document.getElementById('racks');
       const $ = id => document.getElementById(id);
       let built = '';
 
       function build() {
         const m = state.mode;
-        group.innerHTML = '';
-
-        const seats = document.createElement('div');
-        seats.className = 'seats';
-        seats.style.setProperty('--n', SEATS[m].length);
+        racksEl.innerHTML = '';
         for (const id of SEATS[m]) {
-          const b = document.createElement('button');
-          b.type = 'button'; b.className = 'seat'; b.dataset.seat = id; b.textContent = NAME[id];
-          seats.appendChild(b);
-        }
-
-        const hint = document.createElement('p');
-        hint.className = 'hint'; hint.id = 'hint';
-        hint.textContent = '有人立直，点一下他的座位';
-
-        const racks = document.createElement('div');
-        racks.className = 'racks';
-        for (const id of active(m)) {
           const rack = document.createElement('section');
           rack.className = 'rack'; rack.dataset.rack = id;
           rack.innerHTML = `<header><span>${NAME[id]}</span><span class="rem"></span></header>`;
@@ -298,47 +260,36 @@
             }
             rack.appendChild(row);
           }
-          racks.appendChild(rack);
+          racksEl.appendChild(rack);
         }
-
-        group.append(seats, hint, racks);
       }
 
       function paint() {
         const m = state.mode, d = state.data[m], h = state.hist[m];
 
-        for (const b of group.querySelectorAll('.seat')) {
-          b.classList.toggle('on', !!d[b.dataset.seat].on);
-          b.setAttribute('aria-pressed', d[b.dataset.seat].on ? 'true' : 'false');
-        }
-        group.querySelector('.seats').classList.toggle('live', active(m).length > 0);
-        document.getElementById('hint').hidden = active(m).length > 0;
-
-        for (const rack of group.querySelectorAll('.rack')) {
-          const seat = d[rack.dataset.rack];
+        for (const rack of racksEl.querySelectorAll('.rack')) {
+          const r = d[rack.dataset.rack];
           for (const b of rack.querySelectorAll('.t:not(.mid)')) {
-            const on = !!seat.lit[b.dataset.suit][+b.dataset.i];
+            const on = !!r[b.dataset.suit][+b.dataset.i];
             b.classList.toggle('lit', on);
             b.setAttribute('aria-pressed', on ? 'true' : 'false');
           }
           let rem = 0;
-          for (const s of SUITS[m]) for (const i of OUTER) if (!seat.lit[s][i]) rem++;
+          for (const s of SUITS[m]) for (const i of OUTER) if (!r[s][i]) rem++;
           rack.querySelector('.rem').textContent = `余 ${rem}`;
         }
 
         for (const b of document.querySelectorAll('.modes button')) b.classList.toggle('on', b.dataset.mode === m);
-        const syncBtn = $('sync');                       // 只有两家都立直时才有"另一家"可同步
-        syncBtn.hidden = active(m).length < MAX_RIICHI;
+        const syncBtn = $('sync');
         syncBtn.classList.toggle('on', !!state.sync);
         syncBtn.setAttribute('aria-pressed', state.sync ? 'true' : 'false');
         $('undo').disabled = !h.past.length;
         $('redo').disabled = !h.future.length;
-        $('clear').disabled = !active(m).length;
+        $('clear').disabled = !SEATS[m].some(id => hasLit(d[id]));
       }
 
       function render() {
-        const k = state.mode + active(state.mode).join('');
-        if (k !== built) { built = k; build(); }
+        if (state.mode !== built) { built = state.mode; app.dataset.mode = state.mode; build(); }
         paint();
       }
 
@@ -372,12 +323,15 @@
 
       /* ── 交互 ── */
       // 按一张牌 = 这张牌通过了。幂等：只点亮，不熄灭。
-      // 同步关着只记这一家；开着记到所有立直家。
+      // 同步关着只记这一家；开着记到这一家和所有"牌架上已经有记录"的家。
+      // 牌架上有记录 = 这家已经立直了；还空着的牌架说明还没立直，立直之前通过的牌不算对它的安牌，
+      // 所以不往空牌架上记 —— 开关可以一直开着。
       function tapTile(d) {
         buzz(8);
         edit((data, m) => {
-          for (const id of state.sync ? active(m) : [d.seat]) {
-            const row = data[id].lit[d.suit], i = +d.i;
+          const ids = state.sync ? SEATS[m].filter(id => id === d.seat || hasLit(data[id])) : [d.seat];
+          for (const id of ids) {
+            const row = data[id][d.suit], i = +d.i;
             if (i >= 3 && i <= 5) {                  // 中张：点亮它两端的筋牌
               const [a, b] = FLANK[i - 3];
               row[a] = 1; row[b] = 1;
@@ -386,32 +340,15 @@
         });
       }
 
-      function tapSeat(id, el) {
-        const m = state.mode, seat = state.data[m][id];
-        if (!seat.on && active(m).length >= MAX_RIICHI) {    // 已记两家：摇一下拒绝
-          buzz(30);
-          el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake');
-          return;
-        }
-        buzz(12);
-        edit(data => {
-          data[id].on = seat.on ? 0 : 1;
-          data[id].lit = blankLit(m);              // 重新立直从空牌架开始
-        });
-      }
-
       function clearAll() {
         buzz(12);
-        edit((data, m) => {
-          for (const id of SEATS[m]) data[id] = { on: 0, lit: blankLit(m) };
-        });
+        edit((data, m) => { for (const id of SEATS[m]) data[id] = blankLit(m); });
       }
 
-      document.getElementById('app').addEventListener('click', e => {
+      app.addEventListener('click', e => {
         const b = e.target.closest('button');
         if (!b || b.disabled) return;
         if (b.dataset.suit) tapTile(b.dataset);
-        else if (b.dataset.seat) tapSeat(b.dataset.seat, b);
       });
       document.getElementById('modes').addEventListener('click', e => {
         const b = e.target.closest('button');
@@ -428,7 +365,7 @@
         else if (k === 'y') { e.preventDefault(); redo(); }
       });
 
-      // 预热牌面缓存，立直时牌架一次画全
+      // 预热牌面缓存
       for (const s of ['m', 'p', 's']) for (let n = 1; n <= 9; n++) new Image().src = `tiles/${n}${s}.svg`;
 
       render();
