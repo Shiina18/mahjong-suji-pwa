@@ -38,7 +38,7 @@
 
     body {
       margin: 0;
-      min-height: 100dvh;
+      min-height: 100vh;
       padding: calc(env(safe-area-inset-top, 0px) + 6px)
                max(env(safe-area-inset-right, 0px), 8px)
                calc(env(safe-area-inset-bottom, 0px) + 6px)
@@ -56,13 +56,9 @@
     button:focus-visible { outline: 2px solid var(--mist); outline-offset: 2px; }
 
     .app {
-      /* 竖屏一屏装下所有牌架（见 .t）。这两项 = 牌以外的固定高度：内边距 12 + 舞台 12 + 操作栏 60，
-         每家「标题 18 + 标题到三行牌之间各 4」，牌架之间 12 —— 四麻 3 家 9 行牌，三麻 2 家 4 行牌，各留 2px 余量 */
-      --rows: 9; --over: 200px;
-      max-width: 480px; min-height: calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 12px); margin: 0 auto; display: flex; flex-direction: column;
+      max-width: 480px; margin: 0 auto; display: flex; flex-direction: column;
+      min-height: calc(100vh - 12px);      /* 兜底值；实际高度由脚本按可见视口量出来（见 fit） */
     }
-    /* 三麻只有两家、每家两行牌 */
-    .app[data-mode="3p"] { --rows: 4; --over: 158px; }
 
     /* 舞台：内容不够一屏时垂直居中，超出时正常滚动 */
     .stage { flex: 1 0 auto; display: flex; flex-direction: column; padding-block: 6px; }
@@ -77,11 +73,11 @@
 
     /* 每张键 = 一张牌：上 5/6 是牌面，下 1/6 是底座。
        没亮时是暗处的牌 —— 牌面要看得清才点得准，只是整体比亮着的暗得多。
-       宽度撑满格子；高度最多是宽的 1.5 倍，屏幕矮、装不下所有牌架时只压高度，牌变方一点 */
+       宽度撑满格子；高度 --th 由脚本按"牌以外都排完之后剩下的空间"分给每一行（见 fit），
+       最多是宽的 1.5 倍 —— 屏幕矮、装不下所有牌架时只压高度，牌变方一点 */
     .t {
-      position: relative; width: 100%; aspect-ratio: 2 / 3; padding: 0; border: 0; overflow: hidden;
+      position: relative; width: 100%; height: var(--th, auto); padding: 0; border: 0; overflow: hidden;
       border-radius: 12% / 8%;
-      max-height: calc((100dvh - var(--over) - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)) / var(--rows));
       background: linear-gradient(180deg, var(--dusk) 0%, var(--dusk) 82%, var(--dusk-base) 100%);
       box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08);
       transition: transform 80ms, background-color 200ms, box-shadow 200ms;
@@ -147,19 +143,14 @@
 
     /* ── 横屏：每行两家，四麻的第三家（下家）居中落在下一行，像牌桌上的位置；操作栏挪到顶部 ── */
     @media (orientation: landscape) and (min-width: 520px) {
-      /* 固定开销：内边距 12 + 舞台 12 + 操作栏 48 + 两排牌架的标题 60 + 牌架之间 12 = 144，留 2px 余量；
-         三麻只有一排：去掉一排标题 30 和牌架间距 12，同样留 2px */
-      .app { --rows: 6; --over: 146px; max-width: 960px; }
-      .app[data-mode="3p"] { --rows: 3; --over: 104px; }
+      .app { max-width: 960px; }
       .bar { order: -1; padding-block: 0; }
       .racks { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .rack:nth-child(3) { grid-column: 1 / -1; width: calc(50% - 6px); justify-self: center; }
     }
 
-    /* 极矮横屏（手机横过来的完整高度）：收紧留白，保证一屏不滚 */
+    /* 极矮横屏（手机横过来的完整高度）：收紧留白 */
     @media (orientation: landscape) and (max-height: 380px) {
-      .app { --over: 138px; }                   /* 舞台 8 + 操作栏 44：比上一档再省 8 */
-      .app[data-mode="3p"] { --over: 96px; }
       .stage { padding-block: 4px; }
       .bar button { height: 44px; }
     }
@@ -235,8 +226,39 @@
       /* ── 渲染 ── */
       const app = document.getElementById('app');
       const racksEl = document.getElementById('racks');
+      const body = document.body;
       const $ = id => document.getElementById(id);
       let built = '';
+
+      /* ── 一屏装下 ── */
+      // 牌高不靠算，全靠量。先把牌压到 0、暂时去掉两层的最小高度，这时页面上只剩牌以外的内容：
+      //   body 的高度       = 牌以外的全部内容（标题、间距、操作栏、上下内边距和安全区都在里面）
+      //   body − 应用的差   = 上下的页边距 / 安全区
+      // 屏幕剩下的高度按"竖着叠了几行牌"平分；牌高不超过宽的 1.5 倍。
+      // 每次建牌架、窗口一变都重新量，所以字号间距怎么改都不用同步改参数，
+      // 也不依赖 100dvh、aspect-ratio 这类各家内核表现不一的特性。
+      function fit() {
+        const tile = racksEl.querySelector('.t'); if (!tile) return;
+        const view = document.documentElement.clientHeight;
+        app.style.setProperty('--th', '0px');
+        body.style.minHeight = app.style.minHeight = '0';
+        const bodyH = body.getBoundingClientRect().height, appH = app.getBoundingClientRect().height;
+        const w = tile.getBoundingClientRect().width;
+        const racks = racksEl.querySelectorAll('.rack');
+        const lines = new Set([...racks].map(r => Math.round(r.getBoundingClientRect().top))).size;   // 牌架排成几行（横屏每行两家）
+        // 应用至少占满可见高度（去掉上下留白）：牌架才垂直居中、操作栏才贴底。
+        // 要在量完之后、恢复 body 之前设好 —— 不然页面会比窗口高，滚动条吃掉一截宽度，牌就量窄了
+        app.style.minHeight = Math.max(view - (bodyH - appH), 0) + 'px';
+        body.style.minHeight = '';
+        const stacked = lines * (racksEl.querySelectorAll('.row').length / racks.length);              // 竖着叠了几行牌
+        const h = Math.min(w * 1.5, Math.floor((view - bodyH) / stacked));
+        app.style.setProperty('--th', Math.max(h, 0) + 'px');
+        const spill = document.documentElement.scrollHeight - document.documentElement.clientHeight;
+        if (spill > 0) app.style.setProperty('--th', Math.max(h - Math.ceil(spill / stacked), 0) + 'px');   // 取整误差兜底
+      }
+      addEventListener('resize', fit);
+      if (window.visualViewport) visualViewport.addEventListener('resize', fit);
+      if (document.fonts) document.fonts.ready.then(fit);
 
       function build() {
         const m = state.mode;
@@ -289,7 +311,11 @@
       }
 
       function render() {
-        if (state.mode !== built) { built = state.mode; app.dataset.mode = state.mode; build(); }
+        if (state.mode !== built) {
+          built = state.mode; app.dataset.mode = state.mode;
+          build(); paint(); fit();
+          return;
+        }
         paint();
       }
 
